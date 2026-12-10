@@ -70,8 +70,10 @@ if [ "${BASE_DISTRO}" != "ubuntu" ] || [ "${BASE_BASEBOARD}" == "debian_lepotato
 
 fi
 
-# Fix EXPKEYSIG 2E5FB7FC58C58FFB see https://hub.libre.computer/t/signatures-were-invalid-expkeysig-2e5fb7fc58c58ffb/4166/2
-if [ "${BASE_BOARD}" == "debian_lepotato" ]; then
+# The old Libre Computer images needed a keyring update. Trixie ships its own
+# keyring and the legacy package URL is gone.
+if [ "${BASE_BOARD}" == "debian_lepotato" ] &&
+    grep -Eq '^VERSION_CODENAME=(bullseye|bookworm)$' /etc/os-release; then
      generate_resolvconf
      wget https://deb.libre.computer/repo/pool/main/libr/libretech-keyring/libretech-keyring_2024.05.19_all.deb
      dpkg -i libretech-keyring_2024.05.19_all.deb
