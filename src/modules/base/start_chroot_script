@@ -161,10 +161,11 @@ fi
 
 if [ "$BASE_SSH_ENABLE" == "yes" ]
 then
-  if [ "$BASE_DISTRO" == "debian" ]; then
-    if [ "$BASE_BOARD" == "debian_lepotato" ]; then
-         apt-key adv --keyserver keyserver.ubuntu.com --recv-keys 9165938D90FDDD2E
-    fi
+  # Debian 13 no longer ships apt-key. Current Libre Computer images ship
+  # the keyring for their own APT sources; keep the legacy path for older images.
+  if [ "$BASE_DISTRO" == "debian" ] && [ "$BASE_BOARD" == "debian_lepotato" ] &&
+      command -v apt-key >/dev/null; then
+    apt-key adv --keyserver keyserver.ubuntu.com --recv-keys 9165938D90FDDD2E
   fi
   # Install openssh-server for every base distro. Raspberry Pi OS trixie lite
   # images no longer ship sshd, so touching /boot/ssh alone leaves
