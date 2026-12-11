@@ -70,8 +70,9 @@ if [ "${BASE_DISTRO}" != "ubuntu" ] || [ "${BASE_BASEBOARD}" == "debian_lepotato
 
 fi
 
-# The old Libre Computer images needed a keyring update. Trixie ships its own
-# keyring and the legacy package URL is gone.
+# Legacy Libre Computer images needed a keyring update for EXPKEYSIG 2E5FB7FC58C58FFB.
+# https://hub.libre.computer/t/signatures-were-invalid-expkeysig-2e5fb7fc58c58ffb/4166/2
+# The Debian 13 image already trusts its APT repository; skip the old download.
 if [ "${BASE_BOARD}" == "debian_lepotato" ] &&
     grep -Eq '^VERSION_CODENAME=(bullseye|bookworm)$' /etc/os-release; then
      generate_resolvconf
@@ -163,8 +164,7 @@ fi
 
 if [ "$BASE_SSH_ENABLE" == "yes" ]
 then
-  # Debian 13 no longer ships apt-key. Current Libre Computer images ship
-  # the keyring for their own APT sources; keep the legacy path for older images.
+  # Only older Debian Le Potato images ship apt-key for this legacy import.
   if [ "$BASE_DISTRO" == "debian" ] && [ "$BASE_BOARD" == "debian_lepotato" ] &&
       command -v apt-key >/dev/null; then
     apt-key adv --keyserver keyserver.ubuntu.com --recv-keys 9165938D90FDDD2E
