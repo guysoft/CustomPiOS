@@ -214,6 +214,23 @@ function mount_image() {
   sudo mount -o bind,ro /sys $mount_path/sys
 }
 
+function mount_lepotato_home() {
+  local image_root=$1
+  local home_options root_device
+
+  # Newer Libre Computer Debian images mount @home separately at boot.
+  # Mount it before creating users, or their files will be hidden on first boot.
+  [ -f "$image_root/etc/fstab" ] || return 0
+  home_options=$(findmnt --fstab --tab-file "$image_root/etc/fstab" --mountpoint /home \
+    --types btrfs --noheadings --raw --output OPTIONS) || return 0
+  case ",$home_options," in
+    *,subvol=@home,*|*,subvol=/@home,*) ;;
+    *) return 0 ;;
+  esac
+  root_device=$(findmnt --mountpoint "$image_root" --noheadings --nofsroot --output SOURCE) || return 1
+  mount -t btrfs -o subvol=@home "$root_device" "$image_root/home"
+}
+
 function unmount_image() {
   mount_path=$1
   force=
