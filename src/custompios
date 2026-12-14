@@ -142,6 +142,9 @@ pushd "${BASE_WORKSPACE}"
 
   # mount root and boot partition
   mount_image "${BASE_IMG_PATH}" "${BASE_ROOT_PARTITION}" "${BASE_MOUNT_PATH}" "${BASE_BOOT_MOUNT_PATH}" "${BASE_BOOT_PARTITION}"
+  if [ "$BASE_BOARD" == "debian_lepotato" ]; then
+    mount_lepotato_home "${BASE_MOUNT_PATH}"
+  fi
   if [ -n "$BASE_APT_CACHE" ] && [ "$BASE_APT_CACHE" != "no" ]
   then
     mkdir -p "$BASE_APT_CACHE"
