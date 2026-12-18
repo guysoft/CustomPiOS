@@ -76,6 +76,19 @@ Modules
 -------
 `See Modules entry in wiki <https://github.com/guysoft/CustomPiOS/wiki/Modules>`_
 
+Where to put download URLs
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Keep base-image URLs, feeds and selection rules in ``src/images.yml``. Put
+module dependency URLs in the owning module's ``config`` and distro-specific
+asset URLs in the distro's config. Build scripts and workflows should consume
+those settings instead of duplicating URLs or checksums.
+
+For workflows that need just the base image, run
+``custompios_nightly_build --board <board> --download --download-only``.
+Outside the standard build container, set ``DIST_PATH`` and
+``CUSTOM_PI_OS_PATH`` to the distro and CustomPiOS source directories.
+
 
 chroot_script
 ~~~~~~~~~~~~~

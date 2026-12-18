@@ -5,10 +5,14 @@ import os
 import urllib.request
 import tempfile
 import hashlib
+import json
+import lzma
 import shutil
 import re
 import urllib.parse
+from datetime import date
 from enum import Enum, auto
+from pathlib import Path
 from typing import Dict, Any, Optional, cast, Tuple
 from common import get_image_config, read_images
 PRECENT_PROGRESS_SIZE = 5
@@ -84,6 +88,75 @@ def download_image_http(board: Dict[str, Any], dest_folder: str):
     url = board["url"]
     checksum = board["checksum"]
     download_http(url, checksum, dest_folder)
+
+
+def imager_entries(entries):
+    for entry in entries:
+        if "subitems" in entry:
+            yield from imager_entries(entry["subitems"])
+        elif "url" in entry:
+            yield entry
+
+
+def select_imager_image(feed, image_name, device):
+    matches = [
+        entry for entry in imager_entries(feed["os_list"])
+        if entry.get("name") == image_name and device in entry.get("devices", [])
+    ]
+    if not matches:
+        raise ValueError(f"No Imager feed entry for {image_name!r} on {device!r}")
+    latest = max(date.fromisoformat(entry["release_date"]) for entry in matches)
+    newest = [entry for entry in matches if date.fromisoformat(entry["release_date"]) == latest]
+    if len(newest) != 1:
+        raise ValueError(f"Ambiguous Imager feed selection for {image_name!r} on {device!r}")
+    return newest[0]
+
+
+def verify_imager_image(path, expected):
+    digest = hashlib.sha256()
+    with lzma.open(path, "rb") as image:
+        for block in iter(lambda: image.read(1024 * 1024), b""):
+            digest.update(block)
+    if digest.hexdigest() != expected:
+        raise ValueError(f"Extracted image SHA-256 mismatch: {path.name}")
+
+
+def download_image_imager_feed(board, dest_folder):
+    with urllib.request.urlopen(board["feed_url"], timeout=60) as response:
+        entry = select_imager_image(json.load(response), board["image_name"], board["device"])
+    url = urllib.parse.urlsplit(entry["url"])
+    filename = urllib.parse.unquote(url.path.rsplit("/", 1)[-1])
+    checksum = entry.get("extract_sha256")
+    # Only accept a plain .img.xz basename and a complete SHA-256 digest.
+    if url.scheme != "https" or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+_-]*\.img\.xz", filename):
+        raise ValueError(f"Unsupported Imager feed image URL: {entry['url']}")
+    if not isinstance(checksum, str) or not re.fullmatch(r"[a-f0-9]{64}", checksum):
+        raise ValueError(f"Missing or invalid extracted image SHA-256 for {filename}")
+
+    destination = Path(dest_folder)
+    destination.mkdir(parents=True, exist_ok=True)
+    archive = destination / filename
+    print(f"Selected {entry['release_date']} image: {entry['url']}", flush=True)
+    with tempfile.TemporaryDirectory(dir=destination) as temporary:
+        downloaded = Path(temporary) / filename
+        try:
+            verify_imager_image(archive, checksum)
+        except (OSError, EOFError, lzma.LZMAError, ValueError):
+            request = urllib.request.Request(entry["url"], headers={"User-Agent": "CustomPiOS"})
+            with urllib.request.urlopen(request, timeout=60) as response, downloaded.open("wb") as output:
+                shutil.copyfileobj(response, output)
+            verify_imager_image(downloaded, checksum)
+            downloaded.replace(archive)
+    # The regular build selects the most recently modified archive.
+    archive.touch()
+    provenance = os.environ.get("BASE_IMAGE_PROVENANCE")
+    if provenance:
+        Path(provenance).write_text(json.dumps({
+            "url": entry["url"],
+            "release_date": entry["release_date"],
+            "extract_sha256": checksum,
+        }, indent=2) + "\n", encoding="utf-8")
+
 
 def download_http(url: str, checksum_argument: str, dest_folder: str, checksum_type: ChecksumType = ChecksumType.URL):
     with tempfile.TemporaryDirectory() as tmpdirname:
@@ -229,6 +302,8 @@ if __name__ == "__main__":
         elif image_config["type"] == "libre.computer":
             print(f"Downloading image for {base_board}")
             download_image_libre_computer(image_config, base_image_path)
+        elif image_config["type"] == "imager_feed":
+            download_image_imager_feed(image_config, base_image_path)
         elif image_config["type"] == "torrent":
             print("Error: Torrent not implemented")
             exit(1)
