@@ -73,8 +73,11 @@ images:
         BASE_USER: "pi"
         BASE_USER_PASSWORD: "lepotato"
     debian_lepotato:
-      description: "Le Potato AML-S905X-CC Debian image"
-      type: libre.computer
+      description: "Le Potato AML-S905X-CC Debian 13 console image"
+      type: imager_feed
+      feed_url: "https://libre.computer/imager.json"
+      image_name: "Debian 13 Base (console)"
+      device: "aml-s905x-cc"
       env:
         BASE_ARCH: arm64
         BASE_DISTRO: debian

@@ -1,8 +1,8 @@
 #!/bin/bash
 set -e
 
-export DIST_PATH=/distro
-export CUSTOM_PI_OS_PATH=/CustomPiOS
+export DIST_PATH="${DIST_PATH:-/distro}"
+export CUSTOM_PI_OS_PATH="${CUSTOM_PI_OS_PATH:-/CustomPiOS}"
 
 source "$CUSTOM_PI_OS_PATH/argparse.bash" || exit 1
 argparse "$@" <<EOF || exit 1
@@ -11,6 +11,7 @@ parser.add_argument('WORKSPACE_SUFFIX', nargs='?', default="default", help="The 
 parser.add_argument('-r', '--rpi_imager', action='store_true', help='Create a rpi-imager snipplet to be published')
 parser.add_argument('-u', '--rpi_imager_url', type=str, default="MISSING_URL", help='url to the uploaded image url')
 parser.add_argument('-d', '--download', action='store_true', help='Download the latest image for board type')
+parser.add_argument('--download-only', action='store_true', help='Stop after downloading the base image (requires --download)')
 parser.add_argument('-b', '--board', type=str, help='Set board type')
 EOF
 
@@ -37,6 +38,15 @@ fi
 if [ "${BASE_BOARD}" == "" ]; then
     echo "No BASE_BOARD defined, defaulting to raspberrypiarmhf"
     export BASE_BOARD="raspberrypiarmhf"
+fi
+
+if [ "${DOWNLOAD_ONLY}" == "yes" ]; then
+    if [ "${DOWNLOAD}" != "yes" ]; then
+        echo "--download-only requires --download" >&2
+        exit 1
+    fi
+    cd "$DIST_PATH"
+    exec bash "$CUSTOM_PI_OS_PATH/base_image_downloader_wrapper.sh" "$WORKSPACE_SUFFIX"
 fi
 
 for i in `lsof "${DIST_PATH}/workspace${WORKSPACE_POSTFIX}/mount" | awk '{print $2}'`; do kill -9 $i; done || true
