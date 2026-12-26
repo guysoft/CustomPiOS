@@ -5,11 +5,15 @@ import os
 import urllib.request
 import tempfile
 import hashlib
+import json
+import lzma
 import shutil
 import re
 import urllib.parse
+from datetime import date
 from enum import Enum, auto
-from typing import Dict, Any, Optional, cast, Tuple
+from pathlib import Path
+from typing import Dict, Any, cast, Tuple
 from common import get_image_config, read_images
 PRECENT_PROGRESS_SIZE = 5
 
@@ -33,16 +37,6 @@ def ensure_dir(d, chmod=0o777):
         return False
     return True
 
-
-def download_webpage(url: str) -> Optional[str]:
-    try:
-        with urllib.request.urlopen(url) as response:
-            # Decode the response to a string
-            webpage = response.read().decode('utf-8')
-            return webpage
-    except Exception as e:
-        print(str(e))
-        return None
 
 def get_location_header(url: str) -> str:
     try:
@@ -84,6 +78,76 @@ def download_image_http(board: Dict[str, Any], dest_folder: str):
     url = board["url"]
     checksum = board["checksum"]
     download_http(url, checksum, dest_folder)
+
+
+def imager_entries(entries):
+    for entry in entries:
+        if "subitems" in entry:
+            yield from imager_entries(entry["subitems"])
+        elif "url" in entry:
+            yield entry
+
+
+def select_imager_image(feed, image_name, device):
+    matches = [
+        entry for entry in imager_entries(feed["os_list"])
+        if entry.get("name") == image_name and device in entry.get("devices", [])
+    ]
+    if not matches:
+        raise ValueError(f"No Imager feed entry for {image_name!r} on {device!r}")
+    latest = max(date.fromisoformat(entry["release_date"]) for entry in matches)
+    newest = [entry for entry in matches if date.fromisoformat(entry["release_date"]) == latest]
+    if len(newest) != 1:
+        raise ValueError(f"Ambiguous Imager feed selection for {image_name!r} on {device!r}")
+    return newest[0]
+
+
+def verify_imager_image(path, expected):
+    digest = hashlib.sha256()
+    with lzma.open(path, "rb") as image:
+        for block in iter(lambda: image.read(1024 * 1024), b""):
+            digest.update(block)
+    if digest.hexdigest() != expected:
+        raise ValueError(f"Extracted image SHA-256 mismatch: {path.name}")
+
+
+def download_image_libre_computer(board: Dict[str, Any], dest_folder: str):
+    """Resolve Libre Computer's dated download URLs from its Imager catalog."""
+    with urllib.request.urlopen(board["feed_url"], timeout=60) as response:
+        entry = select_imager_image(json.load(response), board["image_name"], board["device"])
+    url = urllib.parse.urlsplit(entry["url"])
+    filename = urllib.parse.unquote(url.path.rsplit("/", 1)[-1])
+    checksum = entry.get("extract_sha256")
+    # Only accept a plain .img.xz basename and a complete SHA-256 digest.
+    if url.scheme != "https" or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+_-]*\.img\.xz", filename):
+        raise ValueError(f"Unsupported Imager feed image URL: {entry['url']}")
+    if not isinstance(checksum, str) or not re.fullmatch(r"[a-f0-9]{64}", checksum):
+        raise ValueError(f"Missing or invalid extracted image SHA-256 for {filename}")
+
+    destination = Path(dest_folder)
+    destination.mkdir(parents=True, exist_ok=True)
+    archive = destination / filename
+    print(f"Selected {entry['release_date']} image: {entry['url']}", flush=True)
+    with tempfile.TemporaryDirectory(dir=destination) as temporary:
+        downloaded = Path(temporary) / filename
+        try:
+            verify_imager_image(archive, checksum)
+        except (OSError, EOFError, lzma.LZMAError, ValueError):
+            request = urllib.request.Request(entry["url"], headers={"User-Agent": "CustomPiOS"})
+            with urllib.request.urlopen(request, timeout=60) as response, downloaded.open("wb") as output:
+                shutil.copyfileobj(response, output)
+            verify_imager_image(downloaded, checksum)
+            downloaded.replace(archive)
+    # The regular build selects the most recently modified archive.
+    archive.touch()
+    provenance = os.environ.get("BASE_IMAGE_PROVENANCE")
+    if provenance:
+        Path(provenance).write_text(json.dumps({
+            "url": entry["url"],
+            "release_date": entry["release_date"],
+            "extract_sha256": checksum,
+        }, indent=2) + "\n", encoding="utf-8")
+
 
 def download_http(url: str, checksum_argument: str, dest_folder: str, checksum_type: ChecksumType = ChecksumType.URL):
     with tempfile.TemporaryDirectory() as tmpdirname:
@@ -163,42 +227,6 @@ def download_image_rpi(board: Dict[str, Any], dest_folder: str):
     
     checksum_url = f"{download_url}.sha256"
     download_http(download_url, checksum_url, dest_folder)
-    return
-
-def get_checksum_libre_computer(os_name: str, os_version: str, file_name: str) -> Optional[str]:
-    checksum_url = f"https://distro.libre.computer/ci/{os_name}/{os_version}/SHA256SUMS"
-    checksum_files_data = download_webpage(checksum_url)
-    for line in checksum_files_data.splitlines():
-        checksum, name = line.split(maxsplit=1)
-        print(name)
-        if name == file_name:
-            return f"{checksum} {file_name}"
-    return None
-
-
-def download_image_libre_computer(board: Dict[str, Any], dest_folder: str):
-    # URL example: https://distro.libre.computer/ci/raspbian/12/2023-10-10-raspbian-bookworm-arm64%2Baml-s905x-cc.img.xz
-    # URL example: https://distro.libre.computer/ci/debian/12/debian-12-base-arm64%2Baml-s905x-cc.img.xz
-    port = board.get("port", "base")
-    arch = board.get("arch", "arm64+aml")
-    distribution = board.get("distribution", "bookworm")
-    os_name = board.get("os_name", "debian")
-    os_version = board.get("os_version", "12")
-    board = "s905x-cc"
-
-    # download_url = f"https://downloads.raspberrypi.org/{os_name}_{port}/images/{os_name}_{port}-{version_folder}/{version_file}-{os_name}-{distribution}-{port}.img.xz"
-    file_name = None
-    if os_name == "debian":
-        file_name = f"{os_name}-{os_version}-{port}-{arch}-{board}.img.xz"
-        download_url = f"https://distro.libre.computer/ci/{os_name}/{os_version}/{urllib.parse.quote(file_name)}"
-    elif os_name == "raspbian":
-        download_url = f"https://distro.libre.computer/ci/{os_name}/{os_version}/{urllib.parse.quote(file_name)}"
-    checksum = get_checksum_libre_computer(os_name, os_version, file_name)
-    if checksum is None:
-        print(f"Error: Can't find the correct checksum for {file_name}")
-        exit(1)
-    
-    download_http(download_url, checksum, dest_folder, ChecksumType.STRING)
     return
 
 if __name__ == "__main__":

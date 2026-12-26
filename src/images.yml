@@ -61,10 +61,9 @@ images:
     raspbian_lepotato:
       description: "Le Potato AML-S905X-CC Raspbian image"
       type: libre.computer
-      os_name: raspbian
-      os_version: 12
-      distribution: bookworm
-      port: lite
+      feed_url: "https://libre.computer/imager.json"
+      image_name: "Raspbian 12 Lite (console) (legacy)"
+      device: "aml-s905x-cc"
       env:
         BASE_ARCH: arm64
         BASE_DISTRO: raspbian
@@ -73,8 +72,11 @@ images:
         BASE_USER: "pi"
         BASE_USER_PASSWORD: "lepotato"
     debian_lepotato:
-      description: "Le Potato AML-S905X-CC Debian image"
+      description: "Le Potato AML-S905X-CC Debian 13 console image"
       type: libre.computer
+      feed_url: "https://libre.computer/imager.json"
+      image_name: "Debian 13 Base (console)"
+      device: "aml-s905x-cc"
       env:
         BASE_ARCH: arm64
         BASE_DISTRO: debian
