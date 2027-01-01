@@ -1,0 +1,43 @@
+# LibreELEC has a read-only SYSTEM, and reformats storage during first boot.
+# Stage module output on FAT without loop devices, mounts or a target chroot.
+set -eo pipefail
+set +x
+mkdir -p "$BASE_WORKSPACE"
+stage=$(mktemp -d "$BASE_WORKSPACE/libreelec.XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+flash="$stage/flash"
+storage="$stage/storage"
+units="$storage/.config/system.d"
+mkdir -p "$flash" "$storage"
+
+fetch_asset() {
+    local dest="$BASE_IMAGE_PATH/$2"
+    if ! test -f "$dest"; then
+        curl -fLsS --retry 3 "$1" -o "$stage/download"
+        echo "$2  $stage/download" | sha256sum -c -
+        mv "$stage/download" "$dest"
+    fi
+    echo "$2  $dest" | sha256sum -c -
+}
+
+enable_unit() {
+    mkdir -p "$units/multi-user.target.wants"
+    ln -s "../$1" "$units/multi-user.target.wants/$1"
+}
+
+"$CUSTOM_PI_OS_PATH/custompios_core/execution_order.py" "$MODULES" "$stage/hooks" "$stage/list" "$stage/config"
+source "$stage/config"
+set +x
+source "$stage/hooks"
+set +x
+image="$stage/$DIST_NAME-$DIST_VERSION-${BASE_BOARD#libreelec_}-aarch64.img"
+gzip -dc "$BASE_ZIP_IMG" > "$image"
+start=$(sfdisk --json "$image" | python3 -c 'import sys,json; t=json.load(sys.stdin)["partitiontable"]; print(t["partitions"][0]["start"]*t["sectorsize"])')
+fat="$image@@$start"
+mdir -i "$fat" ::SYSTEM >/dev/null
+if mdir -i "$fat" ::mount-storage.sh >/dev/null 2>&1; then
+    echo "Refusing to replace an existing mount-storage.sh" >&2
+    exit 1
+fi
+mcopy -i "$fat" -s "$flash"/* ::/
+mv "$image" "$BASE_WORKSPACE/"

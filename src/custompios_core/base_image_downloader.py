@@ -179,6 +179,8 @@ def download_http(url: str, checksum_argument: str, dest_folder: str, checksum_t
                     exit(1)
                 online_checksum = checksum_data_parsed[0]
                 file_name_from_checksum = checksum_data_parsed[1]
+                if os.path.basename(file_name_from_checksum) != file_name_from_checksum:
+                    raise ValueError("Invalid checksum filename")
                 dest_file_name = os.path.join(dest_folder, file_name_from_checksum)
                 print(f"Downloading {dest_file_name} from {url}")
 
@@ -209,6 +211,8 @@ def download_http(url: str, checksum_argument: str, dest_folder: str, checksum_t
             else:
                 print(f"Success: {temp_file_name}")
                 break
+        else:
+            raise ChecksumFailException(f"Checksum mismatch downloading {url}")
     return
 
 
@@ -249,7 +253,6 @@ if __name__ == "__main__":
     if image_config is not None:
         if image_config["type"] == "http":
             print(f"Downloading image for {base_board}")
-            download_image_http(image_config, base_image_path)
             download_image_http(image_config, base_image_path)
         elif image_config["type"] == "rpi":
             print(f"Downloading Raspberry Pi image for {base_board}")

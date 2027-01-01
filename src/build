@@ -69,14 +69,20 @@ ${BUILD_SCRIPT_PATH}/custompios_core/generate_board_config.py "${EXTRA_BOARD_CON
 echo "Temp source file: ${EXTRA_BOARD_CONFIG}"
 
 source ${BUILD_SCRIPT_PATH}/common.sh
-install_cleanup_trap
 
 CUSTOM_OS_PATH=$(dirname $(realpath -s $0))
 
 source ${CUSTOM_PI_OS_PATH}/config "${1}" "${EXTRA_BOARD_CONFIG}" ${@}
 ${CUSTOM_PI_OS_PATH}/config_sanity
 
-[ "$CONFIG_ONLY" == "yes" ] || source ${CUSTOM_OS_PATH}/custompios ${@}
+if [ "$CONFIG_ONLY" != yes ]; then
+    if [ "$BASE_OS" = libreelec ]; then
+        source "$CUSTOM_PI_OS_PATH/modules/base/build_libreelec"
+    else
+        install_cleanup_trap
+        source ${CUSTOM_OS_PATH}/custompios ${@}
+    fi
+fi
 EOF
 
 if [ "$LOG" != "no" ]; then

@@ -1,4 +1,22 @@
 images:
+    libreelec_rpi4:
+      description: LibreELEC 12.2.1 Raspberry Pi 4
+      type: http
+      url: https://releases.libreelec.tv/LibreELEC-RPi4.aarch64-12.2.1.img.gz
+      checksum: https://releases.libreelec.tv/LibreELEC-RPi4.aarch64-12.2.1.img.gz.sha256
+      env:
+        BASE_ARCH: arm64
+        BASE_OS: libreelec
+        BASE_IMAGE_FILE: LibreELEC-RPi4.aarch64-12.2.1.img.gz
+    libreelec_rpi5:
+      description: LibreELEC 12.2.1 Raspberry Pi 5
+      type: http
+      url: https://releases.libreelec.tv/LibreELEC-RPi5.aarch64-12.2.1.img.gz
+      checksum: https://releases.libreelec.tv/LibreELEC-RPi5.aarch64-12.2.1.img.gz.sha256
+      env:
+        BASE_ARCH: arm64
+        BASE_OS: libreelec
+        BASE_IMAGE_FILE: LibreELEC-RPi5.aarch64-12.2.1.img.gz
     raspberrypiarmhf:
       description: "Official raspberrypi lite 32bit image"
       type: rpi

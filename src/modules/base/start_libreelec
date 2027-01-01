@@ -1,0 +1,1 @@
+cp "$MODULE_PATH/filesystem/libreelec/mount-storage.sh" "$flash/"

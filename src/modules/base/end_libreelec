@@ -1,0 +1,1 @@
+tar --owner=0 --group=0 --numeric-owner -czf "$flash/custompios.tgz" -C "$storage" .
