@@ -1,0 +1,42 @@
+fetch_asset "$QBITTORRENT_URL" "$QBITTORRENT_SHA256"
+mkdir -p "$storage/.config/qBittorrent" "$units/removable-ready.target.wants"
+install -m755 "$BASE_IMAGE_PATH/$QBITTORRENT_SHA256" "$storage/.config/qbittorrent-nox"
+set +x
+hash=$(python3 - <<'PY'
+import base64, hashlib, os
+salt = os.urandom(16)
+key = hashlib.pbkdf2_hmac('sha512', os.environ['QBITTORRENT_PASSWORD'].encode(), salt, 100000)
+print(':'.join(base64.b64encode(value).decode() for value in (salt, key)))
+PY
+)
+cat > "$storage/.config/qBittorrent/qBittorrent.conf" <<EOF
+[BitTorrent]
+Session\DefaultSavePath=$QBITTORRENT_PATH/downloads
+Session\TempPath=$QBITTORRENT_PATH/incomplete
+Session\TempPathEnabled=true
+
+[Preferences]
+WebUI\Address=127.0.0.1
+WebUI\Port=$QBITTORRENT_PORT
+WebUI\Username=admin
+WebUI\Password_PBKDF2="@ByteArray($hash)"
+WebUI\ReverseProxySupportEnabled=true
+WebUI\TrustedReverseProxiesList=127.0.0.1
+WebUI\ServerDomains="$NETWORK_HOSTNAME.local;$NETWORK_HOSTNAME;127.0.0.1"
+EOF
+chmod 600 "$storage/.config/qBittorrent/qBittorrent.conf"
+cat > "$units/qbittorrent.service" <<EOF
+[Unit]
+Description=qBittorrent WebUI
+PartOf=removable-ready.target
+ConditionPathIsMountPoint=/var/media/downloads
+
+[Service]
+Environment=HOME=/storage
+BindPaths=/var/media/downloads
+ExecStartPre=/usr/bin/mkdir -p $QBITTORRENT_PATH/downloads $QBITTORRENT_PATH/incomplete
+ExecStart=/storage/.config/qbittorrent-nox --confirm-legal-notice
+Restart=on-failure
+RestartSec=5
+EOF
+ln -s ../qbittorrent.service "$units/removable-ready.target.wants/qbittorrent.service"

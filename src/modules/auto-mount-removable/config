@@ -1,0 +1,2 @@
+: "${AUTO_MOUNT_REMOVABLE_CONFIG:=media.txt}"
+: "${AUTO_MOUNT_REMOVABLE_UUID:=auto}"

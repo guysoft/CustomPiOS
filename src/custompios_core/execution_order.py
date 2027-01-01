@@ -2,6 +2,7 @@
 #a='base(octopi,a(b,c(a2)),mm)'
 import argparse
 import os
+import shlex
 import subprocess
 from get_remote_modules import get_remote_module
 from typing import TextIO, List, Tuple, Dict, Any, cast, Union
@@ -37,6 +38,13 @@ def run_command(command: List[str], **kwargs: Dict[str, Any]):
     
 def write_modules_scripts(module: str, state: str, module_folder: str, out: TextIO):
     out.write("# " + state + "_" + module + "\n")
+    if os.environ.get("BASE_OS") == "libreelec":
+        script = os.path.join(module_folder, state + "_libreelec")
+        if os.path.isfile(script):
+            out.write(f"MODULE_PATH={shlex.quote(module_folder)}\nsource {shlex.quote(script)}\n")
+        elif state == "start" and not os.path.isfile(os.path.join(module_folder, "meta")):
+            raise ValueError(f"{module} does not support LibreELEC")
+        return
     script = os.path.join(module_folder, state + "_chroot_script")
     if os.path.isfile(script):
         out.write("execute_chroot_script '" + module_folder + "' '" + script + "'\n")
@@ -151,7 +159,8 @@ if __name__ == "__main__":
         
     with open(args.output_script, "w+") as f:
         f.write("#!/usr/bin/env bash\n")
-        f.write("set -x\n")
+        if os.environ.get("BASE_OS") != "libreelec":
+            f.write("set -x\n")
         f.write("set -e\n")
         initial_execution_order = parse(args.modules.replace(" ", ""))
         f.write(f"# Defined execution order: {initial_execution_order}\n")

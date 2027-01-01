@@ -1,0 +1,25 @@
+mkdir -p "$units" "$storage/.config/udev.rules.d"
+# Replace the unconditional udevil rule before udev coldplug. The media
+# service calls udevil only for the selected filesystem.
+touch "$storage/.config/udev.rules.d/95-udevil-mount.rules"
+install -m755 "$MODULE_PATH/media-watch" "$storage/.config/media-watch"
+cat > "$flash/$AUTO_MOUNT_REMOVABLE_CONFIG" <<EOF
+# auto selects a single eligible USB filesystem and remembers its UUID.
+# Set a filesystem UUID to require that drive. Blank disables selection.
+MEDIA_UUID=$AUTO_MOUNT_REMOVABLE_UUID
+EOF
+cat > "$units/removable-media.service" <<EOF
+[Unit]
+Description=Select and mount removable media
+
+[Service]
+ExecStart=/storage/.config/media-watch /flash/$AUTO_MOUNT_REMOVABLE_CONFIG
+Restart=always
+RestartSec=5
+ExecStopPost=/usr/bin/systemctl --no-block stop removable-ready.target
+EOF
+cat > "$units/removable-ready.target" <<'EOF'
+[Unit]
+Description=Writable removable media available
+EOF
+enable_unit removable-media.service

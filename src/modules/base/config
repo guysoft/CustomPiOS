@@ -11,6 +11,11 @@ BASE_VERSION=2.1.0
 # Board and OS
 [ -n "$BASE_BOARD" ] || BASE_BOARD="raspberrypiarmhf"
 [ -n "$BASE_OS" ] || BASE_OS="debian_bookworm"
+if [ "$BASE_OS" = libreelec ]; then
+    : "${BASE_IMAGE_PATH:=$DIST_PATH/image-$BASE_BOARD}"
+    BASE_ZIP_IMG="$BASE_IMAGE_PATH/$BASE_IMAGE_FILE"
+    return
+fi
 
 # Optional QEMU CPU model for images that target a specific ARM core, e.g.
 # arm1176 for the Raspberry Pi 1 / Zero. Empty keeps qemu's default CPU.

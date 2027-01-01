@@ -24,6 +24,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         sudo \
         file \
         fdisk \
+        mtools \
         btrfs-progs \
         jq \
         zip \

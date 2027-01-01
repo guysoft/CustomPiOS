@@ -1,0 +1,26 @@
+fetch_asset "$TRAEFIK_URL" "$TRAEFIK_SHA256"
+proxy="$storage/.config/traefik"
+mkdir -p "$units" "$proxy/routes"
+tar -xzf "$BASE_IMAGE_PATH/$TRAEFIK_SHA256" -C "$proxy" traefik
+install -m755 "$MODULE_PATH/certificate" "$proxy/certificate"
+cat > "$proxy/routes/tls.yml" <<'EOF'
+tls:
+  stores:
+    default:
+      defaultCertificate:
+        certFile: /storage/.config/traefik/server.crt
+        keyFile: /storage/.config/traefik/server.key
+EOF
+cat > "$units/traefik.service" <<'EOF'
+[Unit]
+Description=Traefik reverse proxy
+After=network.target
+
+[Service]
+WorkingDirectory=/storage/.config/traefik
+ExecStartPre=/storage/.config/traefik/certificate
+ExecStart=/storage/.config/traefik/traefik --entrypoints.web.address=:80 --entrypoints.secure.address=:443 --entrypoints.secure.http.tls=true --providers.file.directory=/storage/.config/traefik/routes --global.checknewversion=false
+Restart=on-failure
+RestartSec=5
+EOF
+enable_unit traefik.service
