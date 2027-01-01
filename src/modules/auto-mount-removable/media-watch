@@ -1,0 +1,59 @@
+#!/bin/sh
+set -eu
+media=/var/media/downloads
+saved=/storage/.config/media.uuid
+
+select_drive() {
+    wanted=$(tr -d '\r' < "$1" | sed -n 's/^MEDIA_UUID=//p')
+    if [ "$wanted" = auto ] && [ -f "$saved" ]; then
+        wanted=$(cat "$saved")
+    fi
+    case "$wanted" in
+        auto) ;;
+        ''|*[!a-fA-F0-9-]*) return 1 ;;
+    esac
+    device=
+    for path in /sys/class/block/sd*; do
+        [ -e "$path" ] || continue
+        case "$(readlink -f "$path")" in */usb*/*) ;; *) continue ;; esac
+        dev=/dev/${path##*/}
+        [ "$(cat "$path/ro")" = 0 ] || continue
+        case "$(blkid -s TYPE -o value "$dev")" in
+            ext4|exfat|ntfs|vfat) ;;
+            *) continue ;;
+        esac
+        id=$(blkid -s UUID -o value "$dev") || continue
+        [ -n "$id" ] || continue
+        [ "$wanted" = auto ] || [ "$wanted" = "$id" ] || continue
+        [ -z "$device" ] || return 1
+        device=$dev
+        uuid=$id
+    done
+    [ -n "$device" ]
+}
+
+serve_drive() {
+    grep -q "^$device " /proc/mounts && return 0
+    mkdir -p "$media"
+    udevil --mount "$device" "$media" || return 0
+    if grep -q "^$device $media [^ ]* rw," /proc/mounts &&
+       [ "$(blkid -s UUID -o value "$device")" = "$uuid" ]; then
+        if [ "$wanted" = auto ]; then
+            echo "$uuid" > "$saved.tmp"
+            mv "$saved.tmp" "$saved"
+        fi
+        systemctl start removable-ready.target
+        while mountpoint -q "$media" && [ -b "$device" ] &&
+              [ "$(blkid -p -s UUID -o value "$device")" = "$uuid" ]; do
+            sleep 3
+        done
+        systemctl stop removable-ready.target
+    fi
+    umount "$media" || true
+}
+
+while :; do
+    sleep 3
+    select_drive "$1" || continue
+    serve_drive
+done
