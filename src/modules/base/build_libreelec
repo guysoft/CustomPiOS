@@ -27,9 +27,7 @@ enable_unit() {
 
 "$CUSTOM_PI_OS_PATH/custompios_core/execution_order.py" "$MODULES" "$stage/hooks" "$stage/list" "$stage/config"
 source "$stage/config"
-set +x
 source "$stage/hooks"
-set +x
 image="$stage/$DIST_NAME-$DIST_VERSION-${BASE_BOARD#libreelec_}-aarch64.img"
 gzip -dc "$BASE_ZIP_IMG" > "$image"
 start=$(sfdisk --json "$image" | python3 -c 'import sys,json; t=json.load(sys.stdin)["partitiontable"]; print(t["partitions"][0]["start"]*t["sectorsize"])')

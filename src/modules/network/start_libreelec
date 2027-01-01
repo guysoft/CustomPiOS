@@ -1,0 +1,2 @@
+mkdir -p "$storage/.cache"
+printf '%s\n' "${NETWORK_HOSTNAME:-$DIST_NAME}" > "$storage/.cache/hostname"

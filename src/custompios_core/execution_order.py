@@ -159,7 +159,8 @@ if __name__ == "__main__":
         
     with open(args.output_script, "w+") as f:
         f.write("#!/usr/bin/env bash\n")
-        f.write("set -x\n")
+        if os.environ.get("BASE_OS") != "libreelec":
+            f.write("set -x\n")
         f.write("set -e\n")
         initial_execution_order = parse(args.modules.replace(" ", ""))
         f.write(f"# Defined execution order: {initial_execution_order}\n")
