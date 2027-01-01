@@ -1,6 +1,20 @@
 fetch_asset "$QBITTORRENT_URL" "$QBITTORRENT_SHA256"
 mkdir -p "$storage/.config/qBittorrent" "$units/removable-ready.target.wants"
 install -m755 "$BASE_IMAGE_PATH/$QBITTORRENT_SHA256" "$storage/.config/qbittorrent-nox"
+if [[ -n $QBITTORRENT_SEARCH_ENGINES ]]; then
+    fetch_asset "$QBITTORRENT_SEARCH_URL" "$QBITTORRENT_SEARCH_SHA256"
+    plugins="$stage/search-plugins-$QBITTORRENT_SEARCH_REV"
+    tar -xzf "$BASE_IMAGE_PATH/$QBITTORRENT_SEARCH_SHA256" -C "$stage" \
+        "search-plugins-$QBITTORRENT_SEARCH_REV"/{LICENSE,nova3/engines}
+    nova="$storage/.local/share/qBittorrent/nova3"
+    mkdir -p "$nova/engines"
+    install -m644 "$plugins/LICENSE" "$nova/search-plugins.LICENSE"
+    read -ra engines <<< "$QBITTORRENT_SEARCH_ENGINES"
+    for engine in "${engines[@]}"; do
+        [[ $engine =~ ^[a-z0-9_]+$ ]] || { echo "Invalid search engine: $engine" >&2; exit 1; }
+        install -m644 "$plugins/nova3/engines/$engine.py" "$nova/engines/"
+    done
+fi
 set +x
 hash=$(python3 - <<'PY'
 import base64, hashlib, os
