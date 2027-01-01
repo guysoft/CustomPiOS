@@ -1,0 +1,2 @@
+TRAEFIK_URL=https://github.com/traefik/traefik/releases/download/v3.8.3/traefik_v3.8.3_linux_arm64.tar.gz
+TRAEFIK_SHA256=eba6d6d2ba625e757aa1c4eb0556aff69427939defa769199e45792d4b6dea23

@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+umask 077
+if [ ! -s server.key ] || [ ! -s server.crt ]; then
+    name=$(hostname)
+    openssl req -config /dev/null -x509 -newkey rsa:2048 -nodes -days 3650 \
+        -subj "/CN=$name.local" -addext "subjectAltName=DNS:$name.local,DNS:$name" \
+        -keyout server.key.new -out server.crt.new
+    mv server.key.new server.key
+    mv server.crt.new server.crt
+fi
