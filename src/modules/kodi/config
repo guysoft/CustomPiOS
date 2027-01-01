@@ -1,0 +1,2 @@
+: "${KODI_PORT:=8080}"
+: "${KODI_USERNAME:=kodi}"

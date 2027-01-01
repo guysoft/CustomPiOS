@@ -1,0 +1,26 @@
+set +x
+userdata="$storage/.kodi/userdata"
+settings="$userdata/addon_data/service.libreelec.settings"
+mkdir -p "$settings"
+cat > "$settings/oe_settings.xml" <<'EOF'
+<libreelec><addon_config/><settings>
+  <libreelec><wizard_completed>True</wizard_completed></libreelec>
+</settings></libreelec>
+EOF
+python3 - "$userdata/guisettings.xml" <<'PY'
+import os, sys
+from xml.etree import ElementTree as ET
+
+root = ET.Element("settings", version="2")
+ET.SubElement(ET.SubElement(root, "general"), "settinglevel").text = "2"
+for key, value in {
+    "webserver": "true",
+    "webserverauthentication": "true",
+    "webserverport": os.environ["KODI_PORT"],
+    "webserverusername": os.environ["KODI_USERNAME"],
+    "webserverpassword": os.environ["KODI_PASSWORD"],
+}.items():
+    ET.SubElement(root, "setting", id="services." + key).text = value
+ET.ElementTree(root).write(sys.argv[1], encoding="utf-8")
+PY
+chmod 600 "$userdata/guisettings.xml"
